@@ -815,3 +815,31 @@ tr:target { background: #f2eaf4; }
 @media (max-width: 560px) {
   .notification-toast { right: 16px; bottom: 16px; }
 }
+
+.report-print-header { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body { width: auto !important; min-width: 0 !important; margin: 0 !important; background: #fff !important; color: #111 !important; }
+  .sidebar, .topbar, .menu-toggle, .sidebar-backdrop, .no-print { display: none !important; }
+  .app, .main { display: block !important; min-height: 0 !important; width: auto !important; }
+  .content { width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
+  .report-print-header { display: block; margin: 0 0 14px; padding: 0 0 10px; border-bottom: 2px solid #333; text-align: center; }
+  .report-print-header h1 { margin: 0; font-size: 19pt; }
+  .report-print-header h2 { margin: 4px 0; font-size: 14pt; }
+  .report-print-header p { margin: 0; font-size: 9pt; }
+  .report-page .grid.stats { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 7px !important; }
+  .report-page .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
+  .report-page .card { margin: 0 0 9px !important; padding: 9px 11px !important; border: 1px solid #aaa !important; border-radius: 0 !important; box-shadow: none !important; background: #fff !important; break-inside: avoid; }
+  .report-page .stat-icon { display: none !important; }
+  .report-page .stat-card .stat-value { margin-top: 2px; font-size: 15pt; }
+  .report-page .stat-label, .report-page h2 { color: #111 !important; }
+  .report-page h2 { margin-bottom: 6px !important; font-size: 10pt !important; }
+  .report-page .stat-sub { font-size: 8pt !important; }
+  .report-page .table-wrap { overflow: visible !important; }
+  .report-page table { width: 100% !important; font-size: 8pt; }
+  .report-page th, .report-page td { padding: 5px 6px !important; border-color: #bbb !important; }
+  .report-page th { background: #eee !important; color: #111 !important; }
+  .report-page tr { break-inside: avoid; }
+  .report-page .report-tables { margin-top: 9px !important; }
+  .report-page .report-tables > .report-card:last-child { break-inside: auto; }
+}

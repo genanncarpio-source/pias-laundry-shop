@@ -31,7 +31,7 @@ $nav = [
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/png" href="<?= e(asset('assets/img/pias-favicon.png')) ?>?v=2">
 <title><?= isset($pageTitle) ? e($pageTitle) . ' Â· ' . e($shopName) : e($shopName) ?></title>
-<link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>?v=booking-history-20261117">
+<link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>?v=reports-print-20261201">
 </head>
 <body>
 <div class="app" data-notification-poll-url="<?= e($prefix) ?>notification_poll.php" data-notification-latest-id="<?= (int)$notificationState['latest_id'] ?>">

@@ -25,7 +25,13 @@ $stmt = $pdo->prepare(
 );
 $stmt->execute($params);
 $summary = $stmt->fetch();
-$avgOrder = $summary['orders'] > 0 ? $summary['revenue'] / $summary['orders'] : 0;
+$serviceCountStmt = $pdo->prepare(
+    "SELECT COALESCE(SUM(oi.quantity),0)
+     FROM order_items oi JOIN orders o ON o.id = oi.order_id
+     WHERE o.status NOT IN ('cancelled','rejected') AND o.payment_method <> 'pending' AND o.created_at BETWEEN ? AND ?"
+);
+$serviceCountStmt->execute($params);
+$servicesAvailed = (float)$serviceCountStmt->fetchColumn();
 $paidStmt = $pdo->prepare(
     "SELECT COALESCE(SUM(
        CASE WHEN EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id)
@@ -93,6 +99,15 @@ $stmt = $pdo->prepare(
 );
 $stmt->execute($params);
 $daily = $stmt->fetchAll();
+$dailyServicesStmt = $pdo->prepare(
+    "SELECT DATE(o.created_at) AS d, COALESCE(SUM(oi.quantity),0) AS services_availed
+     FROM orders o JOIN order_items oi ON oi.order_id = o.id
+     WHERE o.status NOT IN ('cancelled','rejected') AND o.payment_method <> 'pending' AND o.created_at BETWEEN ? AND ?
+     GROUP BY DATE(o.created_at)"
+);
+$dailyServicesStmt->execute($params);
+$dailyServices = [];
+foreach ($dailyServicesStmt->fetchAll() as $row) $dailyServices[$row['d']] = (float)$row['services_availed'];
 $dailyRefundStmt = $pdo->prepare("SELECT DATE(a.created_at) AS d, COALESCE(SUM(a.amount),0) AS refunds FROM order_adjustments a JOIN orders o ON o.id = a.order_id WHERE a.adjustment_type = 'refund' AND o.status <> 'cancelled' AND a.created_at BETWEEN ? AND ? GROUP BY DATE(a.created_at)");
 $dailyRefundStmt->execute($params);
 $dailyRefunds = [];
@@ -118,7 +133,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Disposition: attachment; filename="laundry-sales-' . $from . '-to-' . $to . '.csv"');
     $out = fopen('php://output', 'w');
     fputcsv($out, ['Laundry Shop Sales Report', $from, $to]);
-    fputcsv($out, ['Orders', (int)$summary['orders']]);
+    fputcsv($out, ['Avail Services', rtrim(rtrim(number_format($servicesAvailed, 2), '0'), '.')]);
     fputcsv($out, ['Gross Sales', (float)$summary['revenue']]);
     fputcsv($out, ['Payments Received', $paidTotal]);
     fputcsv($out, ['Outstanding Balance', $outstandingTotal]);
@@ -131,7 +146,7 @@ if (($_GET['export'] ?? '') === 'csv') {
         fputcsv($out, [$row['order_number'], $customerName, $row['status'], $row['total'], $row['paid_amount'], $row['created_at']]);
     }
     fputcsv($out, []);
-    fputcsv($out, ['Service', 'Quantity', 'Gross Sales']);
+    fputcsv($out, ['Service Availed', 'Quantity Availed', 'Gross Sales']);
     foreach ($topServices as $service) {
         $serviceName = (string)$service['service_name'];
         if (preg_match('/^[=+\-@]/', $serviceName)) $serviceName = "'" . $serviceName;
@@ -146,7 +161,13 @@ $pageSubtitle = 'Sales and performance reports';
 include __DIR__ . '/includes/header.php';
 ?>
 
-<div class="card mb-16">
+<div class="report-page">
+<header class="report-print-header">
+  <h1><?= e($shopName) ?></h1>
+  <h2>Sales and Services Report</h2>
+  <p>Reporting Period: <?= e(date('F j, Y', strtotime($from))) ?> to <?= e(date('F j, Y', strtotime($to))) ?></p>
+</header>
+<div class="card mb-16 no-print">
   <form method="get" action="reports.php" class="row-between">
     <div class="row-between">
       <div>
@@ -175,17 +196,12 @@ include __DIR__ . '/includes/header.php';
     <span class="stat-icon">↩</span>
     <div class="stat-label">Refunds</div>
     <div class="stat-value"><?= money($refundTotal) ?></div>
-    <div class="stat-sub">For active orders in this date range</div>
+    <div class="stat-sub">Refunds recorded during this date range</div>
   </div>
   <div class="card stat-card">
     <span class="stat-icon">🧾</span>
-    <div class="stat-label">Orders</div>
-    <div class="stat-value"><?= (int)$summary['orders'] ?></div>
-  </div>
-  <div class="card stat-card">
-    <span class="stat-icon">📐</span>
-    <div class="stat-label">Average Order Value</div>
-    <div class="stat-value"><?= money($avgOrder) ?></div>
+    <div class="stat-label">Avail Services</div>
+    <div class="stat-value"><?= e(rtrim(rtrim(number_format($servicesAvailed, 2), '0'), '.')) ?></div>
   </div>
   <div class="card stat-card">
     <span class="stat-icon">💸</span>
@@ -200,12 +216,12 @@ include __DIR__ . '/includes/header.php';
   <div class="card"><h2>Outstanding balances</h2><p class="stat-value"><?= money($outstandingTotal) ?></p></div>
 </div>
 
-<div class="grid two mt-16">
-  <div class="card">
-    <h2>Top Services</h2>
+<div class="grid two mt-16 report-tables">
+  <div class="card report-card">
+    <h2>Services Availed</h2>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Service</th><th class="num">Qty Sold</th><th class="num">Revenue</th></tr></thead>
+        <thead><tr><th>Service Availed</th><th class="num">Qty Availed</th><th class="num">Revenue</th></tr></thead>
         <tbody>
           <?php if (!$topServices): ?><tr><td colspan="3" class="empty-state">No data in range.</td></tr><?php endif; ?>
           <?php foreach ($topServices as $s): ?>
@@ -220,7 +236,7 @@ include __DIR__ . '/includes/header.php';
     </div>
   </div>
 
-  <div class="card">
+  <div class="card report-card">
     <h2>Payment Methods (gross sales)</h2>
     <div class="table-wrap">
       <table>
@@ -239,18 +255,18 @@ include __DIR__ . '/includes/header.php';
   </div>
 </div>
 
-<div class="card mt-16">
+<div class="card mt-16 report-card">
   <h2>Daily Breakdown</h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Date</th><th class="num">Orders</th><th class="num">Gross Sales</th><th class="num">Refunds</th><th class="num">Net Sales</th></tr></thead>
+      <thead><tr><th>Date</th><th class="num">Avail Services</th><th class="num">Gross Sales</th><th class="num">Refunds</th><th class="num">Net Sales</th></tr></thead>
       <tbody>
         <?php if (!$daily): ?><tr><td colspan="5" class="empty-state">No data in range.</td></tr><?php endif; ?>
         <?php foreach ($daily as $d): ?>
           <?php $dayRefunds = $dailyRefunds[$d['d']] ?? 0; ?>
           <tr>
             <td><?= e(date('M j, Y', strtotime($d['d']))) ?></td>
-            <td class="num"><?= (int)$d['orders'] ?></td>
+            <td class="num"><?= e(rtrim(rtrim(number_format($dailyServices[$d['d']] ?? 0, 2), '0'), '.')) ?></td>
             <td class="num"><?= money($d['revenue']) ?></td>
             <td class="num"><?= money($dayRefunds) ?></td>
             <td class="num"><?= money((float)$d['revenue'] - $dayRefunds) ?></td>
@@ -259,6 +275,7 @@ include __DIR__ . '/includes/header.php';
       </tbody>
     </table>
   </div>
+</div>
 </div>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>
