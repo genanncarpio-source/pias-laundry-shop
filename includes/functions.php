@@ -241,7 +241,7 @@ function order_next_statuses(string $status, array $items = []): array
         $stageTransitions[$stage] = [$nextStage];
     }
     $flow = [
-        'pending' => ['confirmed', 'rejected'],
+        'pending' => ['confirmed'],
         'confirmed' => ['received', 'picked_up_for_service'],
         'picked_up_for_service' => ['received'],
         'received' => [$firstProcessStage],

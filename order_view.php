@@ -428,7 +428,6 @@ $statusActionLabels = [
     'drying' => 'Drying',
     'folding' => 'Mark as Folding',
     'ready_for_pickup' => 'Ready for Pickup',
-    'rejected' => 'Reject Request',
     'out_for_delivery' => 'Send for Delivery',
     'completed' => 'Complete Order',
 ];
