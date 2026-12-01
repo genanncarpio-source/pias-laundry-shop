@@ -33,6 +33,9 @@ try {
         $message = 'Laundry marked as picked up from the customer.';
     } else {
         if ($order['status'] !== 'out_for_delivery') throw new InvalidArgumentException('This laundry is not currently out for delivery.');
+        $proofStmt = $pdo->prepare('SELECT delivery_proof_path FROM orders WHERE id = ?');
+        $proofStmt->execute([$orderId]);
+        if (!$proofStmt->fetchColumn()) throw new InvalidArgumentException('Take and upload a delivery photo before confirming delivery.');
         if ($order['payment_method'] === 'cash_on_handoff') {
             $paidStmt = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = ? AND status = 'paid'");
             $paidStmt->execute([$orderId]);

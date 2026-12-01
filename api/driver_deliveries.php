@@ -4,7 +4,7 @@ api_require_method('GET');
 $driver = api_current_driver();
 $pdo = db();
 $stmt = $pdo->prepare(
-    "SELECT o.id, o.order_number, o.customer_name, o.pickup_address, o.delivery_address, o.delivery_latitude, o.delivery_longitude, o.expected_pickup, o.status, o.handoff_type, o.payment_method, COALESCE(o.booking_group_total, o.total) AS total,
+    "SELECT o.id, o.order_number, o.customer_name, o.pickup_address, o.delivery_address, o.delivery_latitude, o.delivery_longitude, o.delivery_proof_path, o.expected_pickup, o.status, o.handoff_type, o.payment_method, COALESCE(o.booking_group_total, o.total) AS total,
             GREATEST(COALESCE(o.booking_group_total, o.total) - COALESCE((SELECT SUM(paid.amount) FROM payments paid WHERE paid.order_id = o.id AND paid.status = 'paid'), 0), 0) AS balance_due,
             o.assigned_driver_id, COALESCE(o.booking_group_total, o.total) AS group_total, c.name AS account_name, c.phone AS customer_phone,
             dt.latitude AS driver_latitude, dt.longitude AS driver_longitude, dt.updated_at AS driver_updated_at, dt.stopped_at
@@ -26,6 +26,7 @@ foreach ($stmt->fetchAll() as $row) {
     $deliveries[] = [
         'id' => (int)$row['id'],
         'ticket_number' => $row['order_number'],
+        'delivery_proof' => !empty($row['delivery_proof_path']),
         'assigned_to_me' => $assignedToMe,
         'customer_name' => $assignedToMe ? ($row['account_name'] ?: ($row['customer_name'] ?: 'Customer')) : null,
         'customer_phone' => $assignedToMe ? $row['customer_phone'] : null,
@@ -43,7 +44,7 @@ foreach ($stmt->fetchAll() as $row) {
     ];
 }
 $historyStmt = $pdo->prepare(
-    "SELECT o.id, o.order_number, o.status, o.handoff_type, o.expected_pickup, o.updated_at,
+    "SELECT o.id, o.order_number, o.delivery_proof_path, o.status, o.handoff_type, o.expected_pickup, o.updated_at,
             o.assigned_driver_id, o.total, o.payment_method, o.customer_name,
             c.name AS account_name, c.phone AS customer_phone, o.delivery_address
        FROM orders o
@@ -59,6 +60,7 @@ foreach ($historyStmt->fetchAll() as $row) {
     $history[] = [
         'id' => (int)$row['id'],
         'ticket_number' => $row['order_number'],
+        'delivery_proof' => !empty($row['delivery_proof_path']),
         'status' => $row['status'],
         'handoff_type' => $row['handoff_type'],
         'expected_delivery' => $row['expected_pickup'],

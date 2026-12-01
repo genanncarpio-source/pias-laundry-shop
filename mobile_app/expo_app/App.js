@@ -1908,6 +1908,7 @@ function TicketCard({ ticket, apiBase, token, retryReference, onRetryReferenceCh
           <View style={styles.deliveryTrackingPanel}>
             <Text style={styles.trackingTitle}>Delivery to your address</Text>
             {ticket.delivery_address ? <Text style={styles.ticketDetail}>{ticket.delivery_address}</Text> : null}
+            {ticket.delivery_proof_path ? <View style={{ gap: 8, marginTop: 10 }}><Text style={styles.trackingStatus}>Proof of delivery</Text><Image source={{ uri: apiBase + '/delivery_proof.php?order_id=' + ticket.id, headers: { Authorization: 'Bearer ' + token } }} accessibilityLabel='Driver delivery proof photo' resizeMode='cover' style={{ width: '100%', height: 220, borderRadius: 12 }} /><Text style={styles.trackingUpdated}>The driver uploaded this photo when confirming delivery.</Text></View> : null}
             {ticket.status === 'out_for_delivery' && ticket.tracking?.active ? (
               ticket.tracking.location ? (
                 <>

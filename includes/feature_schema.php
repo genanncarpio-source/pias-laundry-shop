@@ -181,6 +181,7 @@ function ensure_workflow_schema(): void
         'delivery_fee' => "ALTER TABLE orders ADD COLUMN delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER subtotal",
         'delivery_latitude' => "ALTER TABLE orders ADD COLUMN delivery_latitude DECIMAL(10,7) DEFAULT NULL AFTER delivery_address",
         'delivery_longitude' => "ALTER TABLE orders ADD COLUMN delivery_longitude DECIMAL(10,7) DEFAULT NULL AFTER delivery_latitude",
+        'delivery_proof_path' => "ALTER TABLE orders ADD COLUMN delivery_proof_path VARCHAR(255) DEFAULT NULL AFTER delivery_longitude",
     ];
     $existingColumns = [];
     foreach ($pdo->query('SHOW COLUMNS FROM orders')->fetchAll(PDO::FETCH_ASSOC) as $columnInfo) $existingColumns[$columnInfo['Field']] = true;
