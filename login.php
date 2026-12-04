@@ -63,6 +63,8 @@ $loginScript = basename($_SERVER['SCRIPT_NAME'] ?? 'login.php');
 .login-page .login-wrap{position:relative;isolation:isolate;overflow:hidden;min-height:100vh;padding:30px 18px;background:#f5e8ff url('assets/img/login-lavender.svg') center/cover no-repeat}
 .login-page .login-card{background:rgba(255,250,255,.94);border:1px solid #dfc5ef;border-top:4px solid #7b31a8;box-shadow:0 22px 65px rgba(61,24,82,.2);backdrop-filter:blur(8px)}
 .login-page .login-brand .icon{filter:drop-shadow(0 4px 12px rgba(123,49,168,.22))}
+.login-page .login-brand .icon{display:none}
+.login-page .login-brand img.shop-logo{display:block;width:76px;height:76px;margin:0 auto 8px;object-fit:contain;border-radius:50%}
 .login-page .login-brand h1{color:#321a3d}
 .login-page .login-brand p{color:#78617f}
 .login-page .login-card label{color:#4b3154}
@@ -83,6 +85,7 @@ $loginScript = basename($_SERVER['SCRIPT_NAME'] ?? 'login.php');
   <div class="login-card">
     <div class="login-brand">
       <div class="icon">🧺</div>
+      <img class="shop-logo" src="assets/img/pias-laundry-shop-logo.png?v=1" alt="Pia's Laundry Shop logo">
       <h1><?= e($shopName) ?></h1>
       <p>Laundry Management System</p>
     </div>
