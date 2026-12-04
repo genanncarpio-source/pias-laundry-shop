@@ -13,14 +13,16 @@ RUN { \
         echo 'session.cookie_samesite=Lax'; \
     } > /usr/local/etc/php/conf.d/laundry-pias.ini
 
+ENV DELIVERY_PROOF_DIR=/data/delivery-proofs
+
 WORKDIR /var/www/html
 COPY . /var/www/html/
 
-RUN mkdir -p /var/www/html/uploads/gcash \
-    && chown -R www-data:www-data /var/www/html/uploads
+RUN mkdir -p /var/www/html/uploads/gcash /data/delivery-proofs \
+    && chown -R www-data:www-data /var/www/html/uploads /data/delivery-proofs
 
 EXPOSE 80
 
-CMD ["sh", "-c", "rm -f /etc/apache2/mods-enabled/mpm_*.load /etc/apache2/mods-enabled/mpm_*.conf && ln -sf ../mods-available/mpm_prefork.load /etc/apache2/mods-enabled/mpm_prefork.load && ln -sf ../mods-available/mpm_prefork.conf /etc/apache2/mods-enabled/mpm_prefork.conf && exec apache2-foreground"]
+CMD ["sh", "-c", "mkdir -p \"$DELIVERY_PROOF_DIR\" && chown -R www-data:www-data \"$DELIVERY_PROOF_DIR\" && rm -f /etc/apache2/mods-enabled/mpm_*.load /etc/apache2/mods-enabled/mpm_*.conf && ln -sf ../mods-available/mpm_prefork.load /etc/apache2/mods-enabled/mpm_prefork.load && ln -sf ../mods-available/mpm_prefork.conf /etc/apache2/mods-enabled/mpm_prefork.conf && exec apache2-foreground"]
 
 RUN echo 'ServerName localhost' > /etc/apache2/conf-available/servername.conf && a2enconf servername
