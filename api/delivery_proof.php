@@ -102,6 +102,10 @@ $orderId = filter_input(INPUT_GET, 'order_id', FILTER_VALIDATE_INT);
 if (!$orderId) api_json(422, ['success' => false, 'error' => 'Choose a valid order.']);
 
 $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+if ($authorization === '' && function_exists('getallheaders')) {
+    $headers = getallheaders();
+    $authorization = $headers['Authorization'] ?? $headers['authorization'] ?? '';
+}
 if (!preg_match('/^Bearer\s+([a-f0-9]{64})$/i', trim($authorization), $matches)) {
     api_json(401, ['success' => false, 'error' => 'Please sign in to view this photo.']);
 }
