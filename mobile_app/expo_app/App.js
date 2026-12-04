@@ -10,6 +10,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import DeliveryMap from './src/components/DeliveryMap';
@@ -1935,20 +1936,56 @@ function DeliveryProofImage({ apiBase, token, orderId }) {
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [imageUri, setImageUri] = useState(null);
+  const [failureStatus, setFailureStatus] = useState(null);
   const uri = apiBase + '/delivery_proof.php?order_id=' + encodeURIComponent(orderId) + '&retry=' + attempt;
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      setImageUri(uri);
+      setLoading(false);
+      setFailed(false);
+      return undefined;
+    }
+    let active = true;
+    const destination = FileSystem.cacheDirectory + `delivery-proof-${orderId}-${attempt}.jpg`;
+    setLoading(true);
+    setFailed(false);
+    setImageUri(null);
+    setFailureStatus(null);
+    FileSystem.deleteAsync(destination, { idempotent: true })
+      .then(() => FileSystem.downloadAsync(uri, destination, { headers: { Authorization: 'Bearer ' + token } }))
+      .then((result) => {
+        if (!active) return;
+        if (result.status !== 200) {
+          setFailureStatus(result.status);
+          setFailed(true);
+          return;
+        }
+        setImageUri(result.uri);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      FileSystem.deleteAsync(destination, { idempotent: true }).catch(() => {});
+    };
+  }, [uri, token, orderId]);
   return (
     <View style={{ gap: 8, marginTop: 10 }}>
       <Text style={styles.trackingStatus}>Proof of delivery</Text>
       <View style={{ width: '100%', height: 220, borderRadius: 12, overflow: 'hidden', backgroundColor: '#f5eef6', alignItems: 'center', justifyContent: 'center' }}>
-        <Image key={attempt} source={{ uri, headers: { Authorization: 'Bearer ' + token } }} accessibilityLabel='Driver delivery proof photo' resizeMode='contain' style={{ width: '100%', height: '100%' }} onLoadStart={() => { setLoading(true); setFailed(false); }} onLoadEnd={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} />
+        {imageUri ? <Image source={Platform.OS === 'web' ? { uri: imageUri, headers: { Authorization: 'Bearer ' + token } } : { uri: imageUri }} accessibilityLabel='Driver delivery proof photo' resizeMode='contain' style={{ width: '100%', height: '100%' }} onError={() => { setLoading(false); setFailed(true); }} /> : null}
         {loading && !failed ? <ActivityIndicator color={COLORS.purple} style={{ position: 'absolute' }} /> : null}
-        {failed ? <View style={{ position: 'absolute', alignItems: 'center', padding: 16, gap: 8 }}><Text style={styles.ticketDetail}>Unable to load the delivery photo.</Text><Pressable accessibilityRole='button' onPress={() => { setLoading(true); setFailed(false); setAttempt((value) => value + 1); }}><Text style={styles.trackingStatus}>Tap to retry</Text></Pressable></View> : null}
+        {failed ? <View style={{ position: 'absolute', alignItems: 'center', padding: 16, gap: 8 }}><Text style={styles.ticketDetail}>Unable to load the delivery photo{failureStatus ? ` (HTTP ${failureStatus})` : ''}.</Text><Pressable accessibilityRole='button' onPress={() => { setLoading(true); setFailed(false); setAttempt((value) => value + 1); }}><Text style={styles.trackingStatus}>Tap to retry</Text></Pressable></View> : null}
       </View>
       <Text style={styles.trackingUpdated}>The driver uploaded this photo when confirming delivery.</Text>
     </View>
   );
 }
-
 const styles = StyleSheet.create({
 
   welcomeRoot: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
