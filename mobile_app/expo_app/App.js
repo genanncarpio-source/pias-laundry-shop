@@ -1908,7 +1908,7 @@ function TicketCard({ ticket, apiBase, token, retryReference, onRetryReferenceCh
           <View style={styles.deliveryTrackingPanel}>
             <Text style={styles.trackingTitle}>Delivery to your address</Text>
             {ticket.delivery_address ? <Text style={styles.ticketDetail}>{ticket.delivery_address}</Text> : null}
-            {ticket.delivery_proof_path ? <View style={{ gap: 8, marginTop: 10 }}><Text style={styles.trackingStatus}>Proof of delivery</Text><Image source={{ uri: apiBase + '/delivery_proof.php?order_id=' + ticket.id, headers: { Authorization: 'Bearer ' + token } }} accessibilityLabel='Driver delivery proof photo' resizeMode='cover' style={{ width: '100%', height: 220, borderRadius: 12 }} /><Text style={styles.trackingUpdated}>The driver uploaded this photo when confirming delivery.</Text></View> : null}
+            {ticket.delivery_proof_path ? <DeliveryProofImage apiBase={apiBase} token={token} orderId={ticket.id} /> : null}
             {ticket.status === 'out_for_delivery' && ticket.tracking?.active ? (
               ticket.tracking.location ? (
                 <>
@@ -1927,6 +1927,24 @@ function TicketCard({ ticket, apiBase, token, retryReference, onRetryReferenceCh
           <View style={styles.ticketBalance}><Text style={styles.ticketTotalLabel}>{ticket.booking_group_id ? 'Booking balance' : 'Balance due'}</Text><Text style={styles.ticketTotalValue}>{money(ticket.booking_group_id ? ticket.booking_balance_due : ticket.balance_due)}</Text></View>
         </View>
       </View>
+    </View>
+  );
+}
+
+function DeliveryProofImage({ apiBase, token, orderId }) {
+  const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const uri = apiBase + '/delivery_proof.php?order_id=' + encodeURIComponent(orderId) + '&retry=' + attempt;
+  return (
+    <View style={{ gap: 8, marginTop: 10 }}>
+      <Text style={styles.trackingStatus}>Proof of delivery</Text>
+      <View style={{ width: '100%', height: 220, borderRadius: 12, overflow: 'hidden', backgroundColor: '#f5eef6', alignItems: 'center', justifyContent: 'center' }}>
+        <Image key={attempt} source={{ uri, headers: { Authorization: 'Bearer ' + token } }} accessibilityLabel='Driver delivery proof photo' resizeMode='contain' style={{ width: '100%', height: '100%' }} onLoadStart={() => { setLoading(true); setFailed(false); }} onLoadEnd={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} />
+        {loading && !failed ? <ActivityIndicator color={COLORS.purple} style={{ position: 'absolute' }} /> : null}
+        {failed ? <View style={{ position: 'absolute', alignItems: 'center', padding: 16, gap: 8 }}><Text style={styles.ticketDetail}>Unable to load the delivery photo.</Text><Pressable accessibilityRole='button' onPress={() => { setLoading(true); setFailed(false); setAttempt((value) => value + 1); }}><Text style={styles.trackingStatus}>Tap to retry</Text></Pressable></View> : null}
+      </View>
+      <Text style={styles.trackingUpdated}>The driver uploaded this photo when confirming delivery.</Text>
     </View>
   );
 }

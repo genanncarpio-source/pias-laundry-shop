@@ -108,7 +108,7 @@ if (!preg_match('/^Bearer\s+([a-f0-9]{64})$/i', trim($authorization), $matches))
 
 $pdo = db();
 $tokenHash = hash('sha256', strtolower($matches[1]));
-$stmt = $pdo->prepare('SELECT o.delivery_proof_path FROM orders o JOIN customer_sessions s ON s.customer_id = o.customer_id WHERE o.id = ? AND s.token_hash = ? AND s.expires_at > NOW()');
+$stmt = $pdo->prepare('SELECT COALESCE(o.delivery_proof_path, (SELECT gp.delivery_proof_path FROM orders gp WHERE gp.booking_group_id = o.booking_group_id AND gp.booking_group_primary = 1 LIMIT 1)) FROM orders o JOIN customer_sessions s ON s.customer_id = o.customer_id WHERE o.id = ? AND s.token_hash = ? AND s.expires_at > NOW()');
 $stmt->execute([$orderId, $tokenHash]);
 $path = $stmt->fetchColumn();
 if (!$path) {
