@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as TaskManager from 'expo-task-manager';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
+import * as FileSystem from 'expo-file-system/legacy';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Image, Keyboard, KeyboardAvoidingView, Modal, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -38,6 +39,57 @@ async function request(endpoint, { method = 'GET', body, formData, token } = {})
 }
 const date = (value) => value ? new Date(String(value).replace(' ', 'T')).toLocaleString() : 'Not scheduled';
 const money = (value) => '\u20B1' + Number(value || 0).toFixed(2);
+const MAX_DELIVERY_PHOTO_BYTES = 7 * 1024 * 1024;
+
+async function prepareDeliveryPhoto(asset) {
+  const sourceWidth = Number(asset.width) || 1280;
+  const attempts = [
+    { width: 1280, compress: 0.72 },
+    { width: 960, compress: 0.62 },
+    { width: 720, compress: 0.52 },
+  ];
+  let lastSize = 0;
+  for (const attempt of attempts) {
+    const width = Math.min(sourceWidth, attempt.width);
+    const result = await ImageManipulator.manipulateAsync(
+      asset.uri,
+      [{ resize: { width } }],
+      { compress: attempt.compress, format: ImageManipulator.SaveFormat.JPEG }
+    );
+    const info = await FileSystem.getInfoAsync(result.uri);
+    lastSize = Number(info.size) || 0;
+    if (lastSize > 0 && lastSize <= MAX_DELIVERY_PHOTO_BYTES) return result;
+    await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => {});
+  }
+  throw new Error(lastSize > 0
+    ? 'This photo is still too large after compression. Please take a closer, simpler photo and try again.'
+    : 'The prepared photo could not be read. Please retake it and try again.');
+}
+
+async function uploadDeliveryPhoto(uri, orderId, token) {
+  let response;
+  try {
+    response = await FileSystem.uploadAsync(API_BASE + '/delivery_proof.php', uri, {
+      httpMethod: 'POST',
+      uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+      fieldName: 'image',
+      mimeType: 'image/jpeg',
+      headers: { Accept: 'application/json', Authorization: 'Bearer ' + token },
+      parameters: { order_id: String(orderId) },
+    });
+  } catch (error) {
+    throw new Error('Could not send the photo. Check your internet connection and try again.');
+  }
+  let data = {};
+  try { data = response.body ? JSON.parse(response.body) : {}; } catch {}
+  if (response.status < 200 || response.status >= 300 || data.success !== true) {
+    const detail = data.error || (response.status === 413
+      ? 'The photo is too large for the server. Please retake it and try again.'
+      : 'The server could not save the photo (HTTP ' + response.status + '). Please try again.');
+    throw Object.assign(new Error(detail), { status: response.status });
+  }
+  return data;
+}
 
 export default function DriverModeScreen() {
   const insets = useSafeAreaInsets();
@@ -115,22 +167,22 @@ export default function DriverModeScreen() {
   const updateOrder = async (item, action) => { setBusy(true); setError(''); try { const data = await request('driver_order_action.php', { method: 'POST', token, body: { order_id: item.id, action } }); setMessage(data.message); await load(token); } catch (e) { setError(e.message); } finally { setBusy(false); } };
   const captureDeliveryProof = async (item) => {
     setBusy(true); setError(''); setMessage('');
+    let image = null;
+    let uploaded = false;
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (permission.status !== 'granted') throw new Error('Allow camera access to take a delivery photo.');
       const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.8 });
       if (result.canceled) return;
-      const image = await ImageManipulator.manipulateAsync(result.assets[0].uri, [{ resize: { width: 1280 } }], { compress: 0.72, format: ImageManipulator.SaveFormat.JPEG });
-      const formData = new FormData();
-      formData.append('order_id', String(item.id));
-      formData.append('image', { uri: image.uri, name: 'delivery-proof-' + item.id + '.jpg', type: 'image/jpeg' });
-      const data = await request('delivery_proof.php', { method: 'POST', token, formData });
+      image = await prepareDeliveryPhoto(result.assets[0]);
+      const data = await uploadDeliveryPhoto(image.uri, item.id, token);
+      uploaded = true;
       setProofImages((current) => ({ ...current, [item.id]: image.uri }));
       setProofImageErrors((current) => ({ ...current, [item.id]: false }));
       setMessage(data.message);
       try { await load(token); }
       catch (refreshError) { setError('Photo saved, but deliveries could not refresh: ' + (refreshError.message || 'Try refreshing the screen.')); }
-    } catch (e) { setError('Photo upload failed: ' + (e.message || 'Check your connection and try again.')); }
+    } catch (e) { if (image?.uri && !uploaded) await FileSystem.deleteAsync(image.uri, { idempotent: true }).catch(() => {}); setError('Photo upload failed: ' + (e.message || 'Check your connection and try again.')); }
     finally { setBusy(false); }
   };
   const payableDeliveries = deliveries.filter((item) => ['ready_for_pickup', 'out_for_delivery'].includes(item.status) && Number(item.balance_due) > 0.009);
