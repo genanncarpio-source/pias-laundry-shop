@@ -819,4 +819,26 @@ foreach ($history as $historyEntry) {
     </div>
   <?php endif; ?>
 </div>
+<script>
+(function () {
+  var scrollKey = 'orderViewScroll:' + <?= json_encode((string)$id) ?>;
+  var savedScroll = sessionStorage.getItem(scrollKey);
+  if (savedScroll !== null) {
+    sessionStorage.removeItem(scrollKey);
+    window.scrollTo(0, Number(savedScroll) || 0);
+  }
+
+  window.setInterval(function () {
+    if (document.visibilityState !== 'visible') return;
+    if (document.querySelector('input:focus, textarea:focus, select:focus')) return;
+    if (Array.from(document.forms).some(function (form) { return form.dataset.submitting === '1'; })) return;
+    sessionStorage.setItem(scrollKey, String(window.scrollY));
+    window.location.reload();
+  }, 2000);
+
+  document.querySelectorAll('form').forEach(function (form) {
+    form.addEventListener('submit', function () { form.dataset.submitting = '1'; });
+  });
+})();
+</script>
 <?php include __DIR__ . '/includes/footer.php'; ?>
